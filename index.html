@@ -514,7 +514,30 @@ img{max-width:100%;display:block}
 .cancion-info span{font-size:13px;color:var(--muted)}
 .embed{width:100%;border:0;border-radius:12px;display:block;margin-bottom:18px;background:var(--paper-2)}
 .embed-video{aspect-ratio:16/9;height:auto}
-video.embed{aspect-ratio:16/9;background:#000}
+
+/* video propio (.mp4): respeta la forma real del video, sea horizontal o vertical */
+.video-marco{
+  margin:0 0 18px;
+  display:flex;justify-content:center;
+  background:#14100F;
+  border-radius:12px;
+  overflow:hidden;
+  box-shadow:0 16px 30px -20px rgba(40,10,15,.45);
+}
+.video-marco video{
+  display:block;
+  width:100%;height:auto;
+  max-height:min(68vh,640px);
+  max-height:min(68dvh,640px);
+  object-fit:contain;
+  background:#14100F;
+}
+.video-marco.is-vertical video{width:auto;max-width:100%}
+.video-marco.is-error{
+  aspect-ratio:16/9;align-items:center;padding:20px;text-align:center;
+  font-size:12.5px;color:var(--muted);
+  background:repeating-linear-gradient(45deg,#F6F0E7 0 10px,#F2EBE1 10px 20px);
+}
 .empty-media{
   aspect-ratio:16/9;border-radius:12px;margin-bottom:18px;
   display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;text-align:center;padding:20px;
@@ -671,7 +694,7 @@ const PROVISIONAL = 'Esta sorpresa todavía se está terminando de envolver con 
    · cupon   → titulo, descripcion, condiciones (opcional)
    · cancion → titulo, cancion, artista, enlace (Spotify o YouTube), texto (opcional)
    · audio   → titulo, src (ruta relativa del .mp3), texto (opcional)
-   · video   → titulo, enlace (YouTube o archivo .mp4), texto (opcional)
+   · video   → titulo, enlace (YouTube o archivo .mp4), poster (imagen de portada, opcional), texto (opcional)
    · reto    → titulo, reto, texto (opcional)
    ============================================================ */
 const SORPRESAS = [
@@ -693,18 +716,18 @@ const SORPRESAS = [
     descripcion: 'Un postre, helado o comida elegida 100% por ti (yo invito y sin derecho a opinar).',
     condiciones: 'Sin fecha de vencimiento. Para canjearlo solo tienes que mandarme pantallazo de esta pantalla por WhatsApp con el lugar o el antojo.' },
 
-  { dia: 6,  tipo: 'cancion', 
+  { dia: 6,  tipo: 'cancion',
     titulo: 'Esta canción me recuerda a ti',
     cancion: 'Just The Way You Are', artista: 'Bruno Mars',
-    enlace: 'https://open.spotify.com/intl-es/track/7BqBn9nzAq8spo5e7cZ0dJ?si=d265482282a54a15', 
+    enlace: 'https://open.spotify.com/intl-es/track/7BqBn9nzAq8spo5e7cZ0dJ?si=d265482282a54a15',
     texto: "Esta cancion es una de las muchas que me recuerdan a ti, sin embargo esta de aqui de uno de tus cantantes favoritos describe perfectamente lo hermosa que eres mi princesa y todo lo que siento cuando te veo y estoy contigo. TE AMO <3" },
 
-  { dia: 7,  tipo: 'reto', 
+  { dia: 7,  tipo: 'reto',
     titulo: 'Un deseo para los dos',
     reto: 'Hoy es noche de velitas. Mándame una foto tuya o de una velita encendida y dime 1 deseo que quieras que cumplamos juntos el próximo año.' },
 
   /* ---------- Semana 2: Recuerdos y detalles cotidianos ---------- */
-  { dia: 8,  tipo: 'foto', 
+  { dia: 8,  tipo: 'foto',
     titulo: 'Una foto que me hace reír',
     src: 'Foto/dia-08.jpg',
     pie: 'Agosto 2026, Dia De Trabajo Junto a Ti <3',
@@ -719,7 +742,7 @@ const SORPRESAS = [
     descripcion: 'Tú eliges la película (sin quejas), yo pongo las crispetas y la comida (Si es virtual te invito lo que quieras y te lo hago llegar a tu casa).',
     condiciones: 'Canjeable cualquier noche de diciembre/enero.' },
 
-  { dia: 11, tipo: 'cancion', 
+  { dia: 11, tipo: 'cancion',
     titulo: 'Soundtrack de nosotros',
     cancion: 'Best Part', artista: 'Daniel Caesar, H.E.R',
     enlace: 'https://open.spotify.com/intl-es/track/1Q7EgiMOuwDcB0PJC6AzON?si=553ecf9195fa4917',
@@ -730,10 +753,10 @@ const SORPRESAS = [
     reto: 'Mándame una nota de voz contándome cuál ha sido tu momento favorito de nosotros esta semana (y si quieres, dime qué puerta del calendario te ha gustado más hasta ahora).',
     texto: 'Prometo responderte con la mía en cuanto la escuche.' },
 
-  { dia: 13, tipo: 'foto', // PENDIENTE: texto
+  { dia: 13, tipo: 'video', // PENDIENTE: texto
     titulo: 'Un día que repetiría mil veces',
-    src: 'Foto/dia-13.jpg',
-    pie: '',
+    enlace: 'Video/dia-13.mp4',          // video del 13 de noviembre (comprimido para celular)
+    poster: 'Video/dia-13-poster.jpg',   // imagen que se ve antes de darle play
     texto: PROVISIONAL },
 
   { dia: 14, tipo: 'carta', // Mitad del calendario · PENDIENTE: texto
@@ -1158,6 +1181,16 @@ function fechaCorta(iso) {
   return `${f.getDate()} ${MESES[f.getMonth()].slice(0, 3)}`;
 }
 
+/* Ajusta el marco del video a su forma real (horizontal o vertical) */
+function ajustarVideo(v) {
+  const marco = v.closest('.video-marco');
+  if (marco && v.videoWidth && v.videoHeight) marco.classList.toggle('is-vertical', v.videoHeight > v.videoWidth);
+}
+function videoConError(v) {
+  const marco = v.closest('.video-marco');
+  if (marco) { marco.classList.add('is-error'); marco.textContent = 'Este video no se pudo cargar. Intenta de nuevo con buena conexión ✨'; }
+}
+
 const RENDER = {
   carta(s) {
     const foto = s.src ? `<figure class="polaroid"><div class="polaroid-img"><img src="${esc(s.src)}" alt="" loading="lazy" decoding="async" onerror="this.closest('.polaroid').remove()"></div></figure>` : '';
@@ -1225,7 +1258,10 @@ const RENDER = {
     const e = enlaceEmbebido(s.enlace);
     let media;
     if (e && e.tipo === 'youtube') media = `<iframe class="embed embed-video" src="${esc(e.src)}" allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture" allowfullscreen loading="lazy" title="Video"></iframe>`;
-    else if (e && e.tipo === 'archivo') media = `<video class="embed" controls playsinline preload="metadata" src="${esc(e.src)}"></video>`;
+    else if (e && e.tipo === 'archivo') media = `<div class="video-marco">
+        <video controls playsinline preload="metadata"${s.poster ? ` poster="${esc(s.poster)}"` : ''} src="${esc(e.src)}"
+          onloadedmetadata="ajustarVideo(this)" onerror="videoConError(this)"></video>
+      </div>`;
     else if (e && e.tipo === 'link') media = `<div class="action-row" style="margin:0 0 18px"><a class="btn btn-red" href="${esc(e.src)}" target="_blank" rel="noopener">Ver video</a></div>`;
     else media = `<div class="empty-media">Aquí va tu video<code style="font-size:11.5px">enlace de YouTube o archivo .mp4</code></div>`;
     return media + parrafos(s.texto);
@@ -1286,6 +1322,8 @@ function cerrarModal() {
     const b = puertaActiva;
     setTimeout(() => b.classList.remove('is-opening'), 120);
   }
+  // Pausa al instante cualquier audio o video que esté sonando
+  $$('#sheetCuerpo video, #sheetCuerpo audio').forEach(m => { try { m.pause(); } catch (e) {} });
   // Vacía el contenido para detener audio o video
   setTimeout(() => { if (!modal.classList.contains('is-open')) $('#sheetCuerpo').innerHTML = ''; }, 550);
   if (focoPrevio && focoPrevio.focus) focoPrevio.focus({ preventScroll: true });
